@@ -109,6 +109,29 @@ local function makeSecretSafe(fn)
   end
 end
 
+-- On 12.1, GetAuraSlots() (called internally by AuraUtil.ForEachAura, before any
+-- per-aura callback runs) hard-errors with "Auras cannot be accessed when secret
+-- while tainted" instead of just handing back secret values. makeSecretSafe only
+-- protects the per-aura callback, not this outer call, so every ForEachAura call
+-- site needs to go through this wrapper instead of calling it directly. Returns
+-- false (scan skipped, old matchData preserved) instead of letting the error
+-- propagate out of LoadDisplays/EventHandler.
+local function SafeForEachAura(unit, filter, func)
+  if not WeakAuras.IsMidnight() then
+    AuraUtil.ForEachAura(unit, filter, nil, func, true)
+    return true
+  end
+  local ok, err = pcall(AuraUtil.ForEachAura, unit, filter, nil, func, true)
+  if not ok then
+    local errLower = err and tostring(err):lower() or ""
+    if not (errLower:find("secret", 1, true) or errLower:find("forcetaint", 1, true) or errLower:find("untainted", 1, true)) then
+      error(err, 2)
+    end
+    return false
+  end
+  return true
+end
+
 -- On 12.1, the UNIT_AURA updateInfo table carries secret fields while execution
 -- is tainted: reading updateInfo.isFullUpdate returns a secret boolean, and a
 -- direct boolean test on it raises "attempt to perform boolean test on ... a
@@ -1842,7 +1865,9 @@ do
         _time = GetTime()
         _unit = unit
         _filter = filter
-        AuraUtil.ForEachAura(unit, filter, nil, HandleAura, true)
+        if not SafeForEachAura(unit, filter, HandleAura) then
+          return -- secret/restricted: leave matchDataUpToDate unset, retry once unrestricted
+        end
       else
         local time = GetTime()
         local index = 1
@@ -2007,7 +2032,7 @@ do
             end
             -- full scan covers additions, updates, and removals
             CleanUpOutdatedMatchData(nil, unit, filter)
-            AuraUtil.ForEachAura(unit, filter, nil, HandleAura, true)
+            SafeForEachAura(unit, filter, HandleAura)
           else
             -- incremental
             if unitAuraUpdateInfo.addedAuras ~= nil then
@@ -2055,7 +2080,7 @@ do
           end
           -- clean first
           CleanUpOutdatedMatchData(nil, unit, filter)
-          AuraUtil.ForEachAura(unit, filter, nil, HandleAura, true)
+          SafeForEachAura(unit, filter, HandleAura)
         end
       else
         local index = 1
@@ -2511,6 +2536,16 @@ if WeakAuras.IsMidnight() then
   -- Track when addon restrictions become active/inactive so we can skip scanning
   -- restricted units (whose aura data fields are secret) and rescan when safe.
   Buff2Frame:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+  -- ADDON_RESTRICTION_STATE_CHANGED only fires on a transition, so a restriction
+  -- already active before this file loaded (e.g. /reload mid-encounter) would
+  -- otherwise go undetected until the next transition. Seed current state directly.
+  if C_RestrictedActions and C_RestrictedActions.IsAddOnRestrictionActive then
+    for restrictionType = 0, 4 do
+      if C_RestrictedActions.IsAddOnRestrictionActive(restrictionType) then
+        activeRestrictionTypes[restrictionType] = true
+      end
+    end
+  end
 end
 Buff2Frame:SetScript("OnEvent", EventHandler)
 
@@ -4232,7 +4267,7 @@ do
   AugmentMatchDataMulti = function(matchData, unit, filter, sourceGUID, nameKey, spellKey)
     if newAPI then
       _matchData, _unit, _sourceGUID, _nameKey, _spellKey = matchData, unit, sourceGUID, nameKey, spellKey
-      AuraUtil.ForEachAura(unit, filter, nil, HandleAura, true)
+      SafeForEachAura(unit, filter, HandleAura)
     else
       local index = 1
       while true do
@@ -4359,7 +4394,7 @@ do
     if newAPI then
       _base = base
       _unit = unit
-      AuraUtil.ForEachAura(unit, filter, nil, HandleAura, true)
+      SafeForEachAura(unit, filter, HandleAura)
     else
       local index = 1
       while true do

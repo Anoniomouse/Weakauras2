@@ -149,3 +149,138 @@ if not bit32 then
     end
   end
 end
+
+-- WoW 12.1.5 removed 15 FrameXML utility globals in favor of math.*/table.*/string.*
+-- natives. Polyfill each one only if missing (pre-12.1.5 clients, and Classic/other
+-- flavors, still ship the real FrameXML versions). Implementations match Blizzard's
+-- original FrameXML (TableUtil.lua/MathUtil.lua/StringUtil.lua) exactly.
+if not Clamp then
+  function Clamp(value, min, max)
+    if value > max then
+      return max
+    elseif value < min then
+      return min
+    end
+    return value
+  end
+end
+
+if not Saturate then
+  function Saturate(value)
+    return Clamp(value, 0.0, 1.0)
+  end
+end
+
+if not Lerp then
+  function Lerp(startValue, endValue, amount)
+    return (1 - amount) * startValue + amount * endValue
+  end
+end
+
+if not Round then
+  function Round(value)
+    if value < 0.0 then
+      return math.ceil(value - .5)
+    end
+    return math.floor(value + .5)
+  end
+end
+
+if not RoundToSignificantDigits then
+  function RoundToSignificantDigits(value, numDigits)
+    local multiplier = 10 ^ numDigits
+    return Round(value * multiplier) / multiplier
+  end
+end
+
+if not Sign then
+  function Sign(value)
+    return value > 0 and 1 or (value == 0 and 0 or -1)
+  end
+end
+
+if not StringContains then
+  function StringContains(str, substring)
+    return string.find(str, substring, 1, true) ~= nil
+  end
+end
+
+if not TableIsEmpty then
+  function TableIsEmpty(tbl)
+    return next(tbl) == nil
+  end
+end
+
+if not CountTable then
+  function CountTable(tbl)
+    local count = 0
+    for _ in pairs(tbl) do
+      count = count + 1
+    end
+    return count
+  end
+end
+
+if not GetKeysArray then
+  function GetKeysArray(tbl)
+    local keysArray = {}
+    for key in pairs(tbl) do
+      tinsert(keysArray, key)
+    end
+    return keysArray
+  end
+end
+
+if not GetValuesArray then
+  function GetValuesArray(tbl)
+    local valuesArray = {}
+    for _, value in pairs(tbl) do
+      tinsert(valuesArray, value)
+    end
+    return valuesArray
+  end
+end
+
+if not tIndexOf then
+  function tIndexOf(tbl, item)
+    for i, v in ipairs(tbl) do
+      if item == v then
+        return i
+      end
+    end
+  end
+end
+
+if not tContains then
+  function tContains(tbl, item)
+    for _, v in pairs(tbl) do
+      if item == v then
+        return true
+      end
+    end
+    return false
+  end
+end
+
+if not tDeleteItem then
+  function tDeleteItem(tbl, item)
+    local size = #tbl
+    local index = size
+    while index > 0 do
+      if item == tbl[index] then
+        tremove(tbl, index)
+      end
+      index = index - 1
+    end
+    return size ~= #tbl
+  end
+end
+
+if not tUnorderedRemove then
+  function tUnorderedRemove(tbl, index)
+    if index ~= #tbl then
+      tbl[index] = tbl[#tbl]
+    end
+    tremove(tbl)
+  end
+end

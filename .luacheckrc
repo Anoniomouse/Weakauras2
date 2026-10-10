@@ -1063,6 +1063,8 @@ globals = {
 	"C_SharedCharacterServices.SetPopupSeen",
 	"C_SharedCharacterServices.SetPromotionalPopupSeen",
 	"C_SharedCharacterServices.SetStartAutomatically",
+	"C_RestrictedActions",
+	"C_RestrictedActions.IsAddOnRestrictionActive",
 	"C_Seasons",
 	"C_Seasons.GetActiveSeason",
 	"C_Secrets",
