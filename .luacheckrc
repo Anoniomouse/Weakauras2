@@ -154,6 +154,14 @@ globals = {
 	"WorldMapFrame",
 
 	-- FrameXML globals
+	"CountTable",
+	"GetKeysArray",
+	"GetValuesArray",
+	"RoundToSignificantDigits",
+	"Sign",
+	"StringContains",
+	"TableIsEmpty",
+	"tUnorderedRemove",
 	"ChatFontNormal",
 	"GameFontNormal",
 	"GameFontNormalLarge",
