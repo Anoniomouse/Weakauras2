@@ -1,4 +1,4 @@
-## Interface: 120100
+## Interface: 120100, 120105
 ## Title: WeakAuras 2
 ## Author: The WeakAuras Team
 ## Version: @project-version@
