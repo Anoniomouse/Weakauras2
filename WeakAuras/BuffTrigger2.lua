@@ -1477,7 +1477,10 @@ local function TriggerInfoApplies(triggerInfo, unit)
   if triggerInfo.arenaSpec and unit:sub(1, 5) == "arena" then
     -- GetArenaOpponentSpec doesn't use unit ids!
     local i = tonumber(unit:sub(6))
-    if not triggerInfo.arenaSpec[GetArenaOpponentSpec(i)] then
+    -- 12.1.5: GetArenaOpponentSpec returns a secret when tainted; indexing a table
+    -- with a secret errors. If unreadable, skip the spec filter (fail open).
+    local ok, match = pcall(function() return triggerInfo.arenaSpec[GetArenaOpponentSpec(i)] end)
+    if ok and not match then
       return false
     end
   end
